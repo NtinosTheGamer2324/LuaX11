@@ -1,6 +1,7 @@
 #include "events.h"
 #include <lauxlib.h>
 #include <X11/Xlib.h>
+#include <X11/keysym.h>  // For KeySym and XLookupString
 #include <stdio.h>
 #include "core.h"  // for LX11_Display and LX11_DISPLAY_MT
 
@@ -61,10 +62,32 @@ static int l_next_event(lua_State *L) {
 
     switch (ev.type) {
         case KeyPress:
-        case KeyRelease:
+        case KeyRelease: {
+            char buf[32];
+            KeySym keysym;
+            int len = XLookupString(&ev.xkey, buf, sizeof(buf), &keysym, NULL);
+
             lua_pushinteger(L, ev.xkey.keycode);
             lua_setfield(L, -2, "keycode");
+
+            lua_pushinteger(L, keysym);
+            lua_setfield(L, -2, "keysym");
+
+            const char* keyname = XKeysymToString(keysym);
+            if (keyname) {
+                lua_pushstring(L, keyname);
+                lua_setfield(L, -2, "keyname");
+            } else {
+                lua_pushstring(L, "");
+                lua_setfield(L, -2, "keyname");
+            }
+
+            if (len > 0) {
+                lua_pushlstring(L, buf, len);
+                lua_setfield(L, -2, "text");
+            }
             break;
+        }
         case ConfigureNotify:
             lua_pushinteger(L, ev.xconfigure.width);
             lua_setfield(L, -2, "width");
